@@ -8,3 +8,94 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface ApiError {
+  error: string;
+}
+
+export interface DeletedResponse {
+  success: boolean;
+}
+
+export type PersonalityId = (typeof PersonalityId)[keyof typeof PersonalityId];
+
+export const PersonalityId = {
+  teacher: "teacher",
+  friend: "friend",
+  coder: "coder",
+} as const;
+
+export interface Personality {
+  id: PersonalityId;
+  name: string;
+  tagline: string;
+  description: string;
+}
+
+export interface Conversation {
+  id: number;
+  title: string;
+  personality: PersonalityId;
+  createdAt: string;
+  updatedAt: string;
+  messageCount: number;
+  /** @nullable */
+  lastMessagePreview: string | null;
+}
+
+export type MessageRole = (typeof MessageRole)[keyof typeof MessageRole];
+
+export const MessageRole = {
+  user: "user",
+  assistant: "assistant",
+} as const;
+
+export interface Message {
+  id: number;
+  conversationId: number;
+  role: MessageRole;
+  content: string;
+  createdAt: string;
+}
+
+export interface ConversationWithMessages {
+  id: number;
+  title: string;
+  personality: PersonalityId;
+  createdAt: string;
+  updatedAt: string;
+  messages: Message[];
+}
+
+export interface CreateConversationBody {
+  title?: string;
+  personality: PersonalityId;
+}
+
+export interface UpdateConversationBody {
+  title?: string;
+  personality?: PersonalityId;
+}
+
+export interface SendMessageBody {
+  /** @minLength 1 */
+  content: string;
+}
+
+export interface SendMessageResponse {
+  userMessage: Message;
+  assistantMessage: Message;
+}
+
+export interface PersonalityCount {
+  personality: PersonalityId;
+  count: number;
+}
+
+export interface ChatStats {
+  totalConversations: number;
+  totalMessages: number;
+  userMessages: number;
+  assistantMessages: number;
+  byPersonality: PersonalityCount[];
+}

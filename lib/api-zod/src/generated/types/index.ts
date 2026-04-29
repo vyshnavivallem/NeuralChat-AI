@@ -6,4 +6,18 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./apiError";
+export * from "./chatStats";
+export * from "./conversation";
+export * from "./conversationWithMessages";
+export * from "./createConversationBody";
+export * from "./deletedResponse";
 export * from "./healthStatus";
+export * from "./message";
+export * from "./messageRole";
+export * from "./personality";
+export * from "./personalityCount";
+export * from "./personalityId";
+export * from "./sendMessageBody";
+export * from "./sendMessageResponse";
+export * from "./updateConversationBody";

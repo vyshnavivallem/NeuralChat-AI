@@ -1,2 +1,12 @@
 export * from "./generated/api";
-export * from "./generated/types";
+export type { ApiError } from "./generated/types/apiError";
+export type { ChatStats } from "./generated/types/chatStats";
+export type { Conversation } from "./generated/types/conversation";
+export type { ConversationWithMessages } from "./generated/types/conversationWithMessages";
+export type { DeletedResponse } from "./generated/types/deletedResponse";
+export type { HealthStatus } from "./generated/types/healthStatus";
+export type { Message } from "./generated/types/message";
+export { MessageRole } from "./generated/types/messageRole";
+export type { Personality } from "./generated/types/personality";
+export type { PersonalityCount } from "./generated/types/personalityCount";
+export { PersonalityId } from "./generated/types/personalityId";

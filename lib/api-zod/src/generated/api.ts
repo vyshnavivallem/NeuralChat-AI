@@ -14,3 +14,151 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * @summary List conversations
+ */
+export const ListConversationsResponseItem = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  personality: zod.enum(["teacher", "friend", "coder"]),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  messageCount: zod.number(),
+  lastMessagePreview: zod.string().nullable(),
+});
+export const ListConversationsResponse = zod.array(
+  ListConversationsResponseItem,
+);
+
+/**
+ * @summary Create a new conversation
+ */
+export const CreateConversationBody = zod.object({
+  title: zod.string().optional(),
+  personality: zod.enum(["teacher", "friend", "coder"]),
+});
+
+export const CreateConversationResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  personality: zod.enum(["teacher", "friend", "coder"]),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  messageCount: zod.number(),
+  lastMessagePreview: zod.string().nullable(),
+});
+
+/**
+ * @summary Get a conversation with its messages
+ */
+export const GetConversationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetConversationResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  personality: zod.enum(["teacher", "friend", "coder"]),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  messages: zod.array(
+    zod.object({
+      id: zod.number(),
+      conversationId: zod.number(),
+      role: zod.enum(["user", "assistant"]),
+      content: zod.string(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Update a conversation (e.g., rename, change personality)
+ */
+export const UpdateConversationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateConversationBody = zod.object({
+  title: zod.string().optional(),
+  personality: zod.enum(["teacher", "friend", "coder"]).optional(),
+});
+
+export const UpdateConversationResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  personality: zod.enum(["teacher", "friend", "coder"]),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  messageCount: zod.number(),
+  lastMessagePreview: zod.string().nullable(),
+});
+
+/**
+ * @summary Delete a conversation
+ */
+export const DeleteConversationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DeleteConversationResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary Send a message in a conversation and receive an AI reply
+ */
+export const SendMessageParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SendMessageBody = zod.object({
+  content: zod.string().min(1),
+});
+
+export const SendMessageResponse = zod.object({
+  userMessage: zod.object({
+    id: zod.number(),
+    conversationId: zod.number(),
+    role: zod.enum(["user", "assistant"]),
+    content: zod.string(),
+    createdAt: zod.coerce.date(),
+  }),
+  assistantMessage: zod.object({
+    id: zod.number(),
+    conversationId: zod.number(),
+    role: zod.enum(["user", "assistant"]),
+    content: zod.string(),
+    createdAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary List available AI personalities
+ */
+export const ListPersonalitiesResponseItem = zod.object({
+  id: zod.enum(["teacher", "friend", "coder"]),
+  name: zod.string(),
+  tagline: zod.string(),
+  description: zod.string(),
+});
+export const ListPersonalitiesResponse = zod.array(
+  ListPersonalitiesResponseItem,
+);
+
+/**
+ * @summary Aggregate stats across all conversations
+ */
+export const GetChatStatsResponse = zod.object({
+  totalConversations: zod.number(),
+  totalMessages: zod.number(),
+  userMessages: zod.number(),
+  assistantMessages: zod.number(),
+  byPersonality: zod.array(
+    zod.object({
+      personality: zod.enum(["teacher", "friend", "coder"]),
+      count: zod.number(),
+    }),
+  ),
+});
