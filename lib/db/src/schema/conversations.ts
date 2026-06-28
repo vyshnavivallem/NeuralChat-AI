@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const conversations = pgTable("conversations", {
   id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
   title: text("title").notNull(),
   personality: text("personality").notNull().default("friend"),
   createdAt: timestamp("created_at", { withTimezone: true })

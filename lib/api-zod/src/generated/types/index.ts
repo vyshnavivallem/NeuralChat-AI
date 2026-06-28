@@ -7,14 +7,23 @@
  */
 
 export * from "./apiError";
+export * from "./authorizationSessionHeaderParameter";
+export * from "./authUser";
+export * from "./authUserEnvelope";
+export * from "./beginBrowserLoginParams";
 export * from "./chatStats";
 export * from "./conversation";
 export * from "./conversationWithMessages";
 export * from "./createConversationBody";
 export * from "./deletedResponse";
+export * from "./errorEnvelope";
+export * from "./handleBrowserLoginCallbackParams";
 export * from "./healthStatus";
+export * from "./logoutSuccess";
 export * from "./message";
 export * from "./messageRole";
+export * from "./mobileTokenExchangeRequest";
+export * from "./mobileTokenExchangeSuccess";
 export * from "./personality";
 export * from "./personalityCount";
 export * from "./personalityId";
