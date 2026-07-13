@@ -14,6 +14,7 @@ export interface LocalMessage {
   role: "user" | "assistant";
   content: string;
   createdAt: string;
+  isPinned?: boolean;
 }
 
 export interface LocalConversation {
@@ -35,6 +36,8 @@ interface ConversationsContextValue {
   addMessage: (id: string, role: "user" | "assistant", content: string) => LocalMessage;
   pinConversation: (id: string) => void;
   unpinConversation: (id: string) => void;
+  pinMessage: (convId: string, msgId: string) => void;
+  unpinMessage: (convId: string, msgId: string) => void;
 }
 
 const LS_KEY_V2 = "neuralchat_v2";
@@ -143,6 +146,26 @@ export function ConversationsProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const pinMessage = useCallback((convId: string, msgId: string) => {
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === convId
+          ? { ...c, messages: c.messages.map((m) => (m.id === msgId ? { ...m, isPinned: true } : m)) }
+          : c,
+      ),
+    );
+  }, []);
+
+  const unpinMessage = useCallback((convId: string, msgId: string) => {
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === convId
+          ? { ...c, messages: c.messages.map((m) => (m.id === msgId ? { ...m, isPinned: false } : m)) }
+          : c,
+      ),
+    );
+  }, []);
+
   return (
     <ConversationsContext.Provider
       value={{
@@ -154,6 +177,8 @@ export function ConversationsProvider({ children }: { children: ReactNode }) {
         addMessage,
         pinConversation,
         unpinConversation,
+        pinMessage,
+        unpinMessage,
       }}
     >
       {children}

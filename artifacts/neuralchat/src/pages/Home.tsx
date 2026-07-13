@@ -16,6 +16,10 @@ import {
   GraduationCap,
   Code,
   Smile,
+  Pin,
+  PinOff,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -218,7 +222,7 @@ function NewChatArea() {
 // ── Chat area (existing conversation) ────────────────────────────────────────
 
 function ChatArea({ convId }: { convId: string }) {
-  const { getConversation, updateConversation, deleteConversation, addMessage } = useConversations();
+  const { getConversation, updateConversation, deleteConversation, addMessage, pinMessage, unpinMessage } = useConversations();
   const { data: personalities } = useListPersonalities();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState("");
@@ -226,6 +230,7 @@ function ChatArea({ convId }: { convId: string }) {
   const [, setLocation] = useLocation();
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editTitle, setEditTitle] = useState("");
+  const [pinnedExpanded, setPinnedExpanded] = useState(true);
 
   const conversation = getConversation(convId);
 
@@ -368,6 +373,44 @@ function ChatArea({ convId }: { convId: string }) {
         </DropdownMenu>
       </div>
 
+      {/* Pinned messages banner */}
+      {conversation.messages.some((m) => m.isPinned) && (
+        <div className="border-b bg-amber-50/60 dark:bg-amber-950/20">
+          <button
+            className="w-full flex items-center gap-2 px-5 py-2 text-sm font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-100/50 transition-colors"
+            onClick={() => setPinnedExpanded((v) => !v)}
+          >
+            <Pin className="h-3.5 w-3.5 shrink-0" />
+            <span className="flex-1 text-left">
+              {conversation.messages.filter((m) => m.isPinned).length} pinned{" "}
+              {conversation.messages.filter((m) => m.isPinned).length === 1 ? "message" : "messages"}
+            </span>
+            {pinnedExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
+          {pinnedExpanded && (
+            <div className="px-5 pb-3 space-y-2">
+              {conversation.messages
+                .filter((m) => m.isPinned)
+                .map((m) => (
+                  <div key={m.id} className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
+                    <span className="mt-0.5 text-amber-500">
+                      {m.role === "user" ? <User className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
+                    </span>
+                    <p className="flex-1 line-clamp-2 leading-snug">{m.content}</p>
+                    <button
+                      onClick={() => unpinMessage(convId, m.id)}
+                      className="shrink-0 text-amber-500 hover:text-amber-700 transition-colors mt-0.5"
+                      title="Unpin"
+                    >
+                      <PinOff className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-6 space-y-6 pb-32" ref={scrollRef}>
         <AnimatePresence initial={false}>
@@ -388,7 +431,7 @@ function ChatArea({ convId }: { convId: string }) {
               initial={{ opacity: 0, y: 10, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.2 }}
-              className={`flex gap-4 ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}
+              className={`group flex gap-4 ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}
             >
               <div
                 className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-sm mt-1 ${
@@ -399,14 +442,34 @@ function ChatArea({ convId }: { convId: string }) {
               >
                 {msg.role === "user" ? <User className="w-5 h-5" /> : <Bot className="w-5 h-5" />}
               </div>
-              <div
-                className={`max-w-[80%] rounded-3xl px-5 py-3.5 shadow-sm text-base ${
-                  msg.role === "user"
-                    ? "bg-primary text-primary-foreground rounded-tr-sm"
-                    : "bg-card border text-card-foreground rounded-tl-sm"
-                }`}
-              >
-                <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+
+              <div className={`flex flex-col gap-1 max-w-[80%] ${msg.role === "user" ? "items-end" : "items-start"}`}>
+                <div
+                  className={`relative rounded-3xl px-5 py-3.5 shadow-sm text-base ${
+                    msg.role === "user"
+                      ? "bg-primary text-primary-foreground rounded-tr-sm"
+                      : "bg-card border text-card-foreground rounded-tl-sm"
+                  } ${msg.isPinned ? "ring-2 ring-amber-400/50" : ""}`}
+                >
+                  <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                </div>
+
+                {/* Pin action */}
+                <button
+                  onClick={() => msg.isPinned ? unpinMessage(convId, msg.id) : pinMessage(convId, msg.id)}
+                  className={`flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full transition-all ${
+                    msg.isPinned
+                      ? "text-amber-600 bg-amber-100/70 dark:bg-amber-950/40 opacity-100"
+                      : "text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-accent/60"
+                  }`}
+                  title={msg.isPinned ? "Unpin message" : "Pin message"}
+                >
+                  {msg.isPinned ? (
+                    <><PinOff className="h-3 w-3" /> Unpin</>
+                  ) : (
+                    <><Pin className="h-3 w-3" /> Pin</>
+                  )}
+                </button>
               </div>
             </motion.div>
           ))}

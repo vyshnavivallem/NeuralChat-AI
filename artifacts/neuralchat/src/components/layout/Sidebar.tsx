@@ -306,23 +306,12 @@ export function Sidebar() {
         <Button
           variant="ghost"
           size="sm"
-          className="w-full justify-start text-sm font-normal text-sidebar-foreground hover:bg-accent/50"
+          className={`w-full justify-start text-sm font-normal text-sidebar-foreground hover:bg-accent/50 ${location === "/settings" ? "bg-accent/50" : ""}`}
           onClick={() => setLocation("/settings")}
         >
           <Settings className="mr-2 h-4 w-4" />
           Settings
         </Button>
-
-        {/* User / profile */}
-        <div className="flex items-center gap-2.5 px-2 pt-2 mt-1 border-t border-sidebar-border/50">
-          <div className="w-7 h-7 rounded-full bg-primary/15 flex items-center justify-center text-primary font-bold text-xs shrink-0">
-            G
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-sidebar-foreground leading-none">Guest</p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">Local session</p>
-          </div>
-        </div>
       </div>
     </div>
   );
