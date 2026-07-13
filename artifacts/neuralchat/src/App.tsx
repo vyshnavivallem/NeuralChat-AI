@@ -7,6 +7,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import Home from "@/pages/Home";
 import Stats from "@/pages/Stats";
 import Personalities from "@/pages/Personalities";
+import { ConversationsProvider } from "@/context/ConversationsContext";
 const queryClient = new QueryClient();
 
 function Router() {
@@ -25,12 +26,14 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
-      </TooltipProvider>
+      <ConversationsProvider>
+        <TooltipProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <Router />
+          </WouterRouter>
+          <Toaster />
+        </TooltipProvider>
+      </ConversationsProvider>
     </QueryClientProvider>
   );
 }

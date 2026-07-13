@@ -1,28 +1,19 @@
-import { useListPersonalities, useCreateConversation } from "@workspace/api-client-react";
+import { useListPersonalities } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocation } from "wouter";
-import { useQueryClient } from "@tanstack/react-query";
-import { getListConversationsQueryKey } from "@workspace/api-client-react";
+import { useConversations, type PersonalityId } from "@/context/ConversationsContext";
 import { MessageCircle } from "lucide-react";
 
 export default function Personalities() {
   const { data: personalities, isLoading } = useListPersonalities();
-  const createConversation = useCreateConversation();
+  const { createConversation } = useConversations();
   const [, setLocation] = useLocation();
-  const queryClient = useQueryClient();
 
-  const handleStartChat = (personalityId: "teacher" | "friend" | "coder") => {
-    createConversation.mutate(
-      { data: { title: "New Conversation", personality: personalityId } },
-      {
-        onSuccess: (newConv) => {
-          queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
-          setLocation(`/?c=${newConv.id}`);
-        },
-      }
-    );
+  const handleStartChat = (personalityId: PersonalityId) => {
+    const conv = createConversation(personalityId);
+    setLocation(`/?c=${conv.id}`);
   };
 
   if (isLoading) {
@@ -56,11 +47,7 @@ export default function Personalities() {
               <p className="text-sm text-muted-foreground leading-relaxed">{p.description}</p>
             </CardContent>
             <CardFooter>
-              <Button 
-                className="w-full" 
-                onClick={() => handleStartChat(p.id as any)}
-                disabled={createConversation.isPending}
-              >
+              <Button className="w-full" onClick={() => handleStartChat(p.id as PersonalityId)}>
                 <MessageCircle className="mr-2 h-4 w-4" />
                 Chat with {p.name}
               </Button>

@@ -1,0 +1,98 @@
+You are an expert Full Stack Developer.
+
+My NeuralChat AI project has a serious privacy issue.
+
+Current Problem:
+- When one user chats with the AI, another user visiting the website can see those previous conversations.
+- This should NEVER happen.
+
+I also want to completely remove authentication from the project.
+
+Requirements:
+
+1. Remove Authentication
+- Remove Login page.
+- Remove Signup page.
+- Remove JWT.
+- Remove Sessions.
+- Remove Cookies.
+- Remove Protected Routes.
+- Remove Auth Middleware.
+- Remove User authentication APIs.
+- Remove Auth database logic.
+
+2. Fix the Privacy Issue
+- Every visitor must start with a completely empty chat.
+- Never load chats from another user.
+- Never display demo conversations.
+- Never display seeded conversations.
+- Never share chat history between users.
+- Every browser should have its own independent conversation history.
+
+3. Store Chats Correctly
+- Store conversations only in the visitor's browser using localStorage.
+- Do not store conversations globally.
+- Do not return previous conversations from the backend.
+- Generate a unique local session ID for each browser if needed.
+- Loading the website in another browser or another device must always show an empty chat.
+
+4. Backend Changes
+- Remove any APIs that return all conversations.
+- Remove shared/global chat storage.
+- If chat history is stored in a database, stop loading previous chats automatically.
+- The backend should only process the current message and return the AI response.
+
+5. Frontend Changes
+- Open directly to the chatbot.
+- Remove redirects to Login or Signup.
+- Remove authentication checks.
+- Load chat history only from the current browser's localStorage.
+- If localStorage is empty, show the welcome screen.
+
+6. Keep Existing Features
+- AI chat
+- Markdown support
+- Code blocks
+- Responsive UI
+- Sidebar
+- Theme
+- Loading animations
+- Error handling
+- Chat input
+- Copy message button
+- Auto scroll
+
+7. Security
+- Never expose another user's conversation.
+- Never expose server-side chat history.
+- Prevent conversation leakage between users.
+
+8. Code Cleanup
+- Remove unused authentication files.
+- Remove unused auth dependencies.
+- Fix all imports.
+- Fix all routes.
+- Fix all build errors.
+- Fix all runtime errors.
+
+9. Testing
+Verify these scenarios:
+✓ User A chats.
+✓ User B opens the website on another browser/device.
+✓ User B sees an empty chat.
+✓ User A refreshes and only their own local chat appears.
+✓ No conversations are shared between users.
+
+10. Final Result
+The project should be a production-quality portfolio AI chatbot where:
+- No login is required.
+- No signup is required.
+- Every visitor can start chatting immediately.
+- Conversations remain private to that browser only.
+- No user's chat is ever visible to another user.
+
+Finally, provide:
+- Files modified
+- Files removed
+- Dependencies removed
+- Any manual deployment steps if required.

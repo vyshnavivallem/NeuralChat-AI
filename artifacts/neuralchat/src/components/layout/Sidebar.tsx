@@ -1,29 +1,18 @@
-import { Link, useLocation } from "wouter";
+import { useLocation } from "wouter";
 import { MessageSquare, BarChart2, Users, PlusCircle, Bot, Code, GraduationCap } from "lucide-react";
-import { useListConversations, useCreateConversation, useListPersonalities } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { getListConversationsQueryKey } from "@workspace/api-client-react";
+import { useListPersonalities } from "@workspace/api-client-react";
+import { useConversations, type PersonalityId } from "@/context/ConversationsContext";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export function Sidebar() {
   const [location, setLocation] = useLocation();
-  const queryClient = useQueryClient();
-  const { data: conversations, isLoading } = useListConversations();
+  const { conversations, createConversation } = useConversations();
   const { data: personalities } = useListPersonalities();
-  const createConversation = useCreateConversation();
 
-  const handleNewChat = (personalityId: "teacher" | "friend" | "coder") => {
-    createConversation.mutate(
-      { data: { title: "New Conversation", personality: personalityId } },
-      {
-        onSuccess: (newConv) => {
-          queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
-          setLocation(`/?c=${newConv.id}`);
-        },
-      }
-    );
+  const handleNewChat = (personalityId: PersonalityId) => {
+    const conv = createConversation(personalityId);
+    setLocation(`/?c=${conv.id}`);
   };
 
   const getIcon = (id: string) => {
@@ -31,6 +20,10 @@ export function Sidebar() {
     if (id === "coder") return <Code className="h-4 w-4" />;
     return <Bot className="h-4 w-4" />;
   };
+
+  const sorted = [...conversations].sort(
+    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+  );
 
   return (
     <div className="w-72 border-r bg-sidebar flex flex-col h-[100dvh]">
@@ -40,27 +33,27 @@ export function Sidebar() {
           NeuralChat
         </h1>
       </div>
-      
+
       <div className="p-4 flex-1 overflow-y-auto space-y-6">
         <div className="space-y-1">
-          <Button 
-            variant={location === "/" && !location.includes("?c=") ? "secondary" : "ghost"} 
+          <Button
+            variant={location === "/" ? "secondary" : "ghost"}
             className="w-full justify-start font-medium"
             onClick={() => setLocation("/")}
           >
             <MessageSquare className="mr-3 h-5 w-5" />
             Chat
           </Button>
-          <Button 
-            variant={location === "/personalities" ? "secondary" : "ghost"} 
+          <Button
+            variant={location === "/personalities" ? "secondary" : "ghost"}
             className="w-full justify-start font-medium"
             onClick={() => setLocation("/personalities")}
           >
             <Users className="mr-3 h-5 w-5" />
             Personalities
           </Button>
-          <Button 
-            variant={location === "/stats" ? "secondary" : "ghost"} 
+          <Button
+            variant={location === "/stats" ? "secondary" : "ghost"}
             className="w-full justify-start font-medium"
             onClick={() => setLocation("/stats")}
           >
@@ -74,7 +67,7 @@ export function Sidebar() {
             <span>Conversations</span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full" disabled={createConversation.isPending}>
+                <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full">
                   <PlusCircle className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -82,8 +75,8 @@ export function Sidebar() {
                 <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   New chat with...
                 </div>
-                {personalities?.map(p => (
-                  <DropdownMenuItem key={p.id} onClick={() => handleNewChat(p.id as any)}>
+                {personalities?.map((p) => (
+                  <DropdownMenuItem key={p.id} onClick={() => handleNewChat(p.id as PersonalityId)}>
                     {getIcon(p.id)}
                     <span className="ml-2">{p.name}</span>
                   </DropdownMenuItem>
@@ -91,23 +84,29 @@ export function Sidebar() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          
+
           <div className="space-y-1">
-            {isLoading ? (
-              Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-10 w-full mb-1" />)
-            ) : conversations?.map(conv => (
-              <Button
-                key={conv.id}
-                variant="ghost"
-                className={`w-full justify-start font-normal h-10 ${location === `/?c=${conv.id}` ? 'bg-accent/50 text-accent-foreground' : ''}`}
-                onClick={() => setLocation(`/?c=${conv.id}`)}
-              >
-                <span className="mr-2 text-muted-foreground opacity-70">
-                  {getIcon(conv.personality)}
-                </span>
-                <span className="truncate">{conv.title || "Untitled"}</span>
-              </Button>
-            ))}
+            {sorted.length === 0 && (
+              <p className="text-xs text-muted-foreground px-2 py-2">
+                No conversations yet. Start a new chat above.
+              </p>
+            )}
+            {sorted.map((conv) => {
+              const isActive = location === `/?c=${conv.id}`;
+              return (
+                <Button
+                  key={conv.id}
+                  variant="ghost"
+                  className={`w-full justify-start font-normal h-10 ${isActive ? "bg-accent/50 text-accent-foreground" : ""}`}
+                  onClick={() => setLocation(`/?c=${conv.id}`)}
+                >
+                  <span className="mr-2 text-muted-foreground opacity-70">
+                    {getIcon(conv.personality)}
+                  </span>
+                  <span className="truncate">{conv.title || "Untitled"}</span>
+                </Button>
+              );
+            })}
           </div>
         </div>
       </div>

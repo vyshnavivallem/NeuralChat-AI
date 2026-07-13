@@ -1,35 +1,38 @@
 import { useLocation, useSearch } from "wouter";
-import { useEffect, useRef, useState } from "react";
-import { 
-  useGetConversation, 
-  useSendMessage, 
-  useUpdateConversation,
-  useDeleteConversation,
-  useListPersonalities,
-  getListConversationsQueryKey,
-  getGetConversationQueryKey,
-  getGetChatStatsQueryKey
-} from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { useListPersonalities } from "@workspace/api-client-react";
+import { useConversations, type PersonalityId, type LocalMessage } from "@/context/ConversationsContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Send, Bot, User, Trash2, Edit2, MoreVertical, Check, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
+async function getAIReply(
+  personality: string,
+  history: { role: string; content: string }[],
+  content: string,
+): Promise<string> {
+  const res = await fetch("/api/chat/message", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ personality, history, content }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { error?: string }).error ?? "Request failed");
+  }
+  const data = (await res.json()) as { content: string };
+  return data.content;
+}
+
 export default function Home() {
   const search = useSearch();
-  const searchParams = new URLSearchParams(search);
-  const convIdStr = searchParams.get("c");
-  const convId = convIdStr ? parseInt(convIdStr, 10) : null;
+  const convId = new URLSearchParams(search).get("c");
 
-  if (!convId) {
-    return <EmptyState />;
-  }
-
+  if (!convId) return <EmptyState />;
   return <ChatArea convId={convId} key={convId} />;
 }
 
@@ -51,103 +54,77 @@ function EmptyState() {
   );
 }
 
-function ChatArea({ convId }: { convId: number }) {
-  const { data: conversation, isLoading } = useGetConversation(convId);
+function ChatArea({ convId }: { convId: string }) {
+  const { getConversation, updateConversation, deleteConversation, addMessage } = useConversations();
   const { data: personalities } = useListPersonalities();
-  const sendMessage = useSendMessage();
-  const queryClient = useQueryClient();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState("");
+  const [isPending, setIsPending] = useState(false);
   const [, setLocation] = useLocation();
-  const deleteConversation = useDeleteConversation();
-  const updateConversation = useUpdateConversation();
-
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editTitle, setEditTitle] = useState("");
 
-  useEffect(() => {
+  const conversation = getConversation(convId);
+
+  const scrollToBottom = useCallback(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [conversation?.messages, sendMessage.isPending]);
+  }, []);
 
-  const handleSend = () => {
-    if (!input.trim() || sendMessage.isPending) return;
-    
-    const content = input;
+  useEffect(() => {
+    scrollToBottom();
+  }, [conversation?.messages.length, isPending, scrollToBottom]);
+
+  const handleSend = async () => {
+    if (!input.trim() || isPending || !conversation) return;
+    const content = input.trim();
     setInput("");
+    setIsPending(true);
 
-    sendMessage.mutate(
-      { id: convId, data: { content } },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetConversationQueryKey(convId) });
-          queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
-          queryClient.invalidateQueries({ queryKey: getGetChatStatsQueryKey() });
-        },
-        onError: () => {
-          toast.error("Failed to send message");
-          setInput(content);
-        }
-      }
-    );
+    // Add user message immediately
+    addMessage(convId, "user", content);
+
+    // Auto-title from first message
+    if (
+      conversation.messages.length === 0 &&
+      conversation.title.startsWith("New chat with ")
+    ) {
+      const newTitle = content.length > 60 ? `${content.slice(0, 60).trim()}…` : content;
+      updateConversation(convId, { title: newTitle });
+    }
+
+    try {
+      const reply = await getAIReply(
+        conversation.personality,
+        conversation.messages.map((m) => ({ role: m.role, content: m.content })),
+        content,
+      );
+      addMessage(convId, "assistant", reply);
+    } catch {
+      toast.error("Failed to get a reply — please try again.");
+    } finally {
+      setIsPending(false);
+    }
   };
 
   const handleDelete = () => {
-    deleteConversation.mutate(
-      { id: convId },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
-          setLocation("/");
-          toast.success("Conversation deleted");
-        }
-      }
-    );
-  };
-
-  const handleUpdatePersonality = (val: string) => {
-    updateConversation.mutate(
-      { id: convId, data: { personality: val as any } },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetConversationQueryKey(convId) });
-          queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
-          toast.success("Personality updated");
-        }
-      }
-    );
+    deleteConversation(convId);
+    setLocation("/");
+    toast.success("Conversation deleted");
   };
 
   const saveTitle = () => {
-    if (!editTitle.trim()) {
-      setIsEditingTitle(false);
-      return;
-    }
-    updateConversation.mutate(
-      { id: convId, data: { title: editTitle } },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetConversationQueryKey(convId) });
-          queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
-          setIsEditingTitle(false);
-        }
-      }
-    );
+    if (editTitle.trim()) updateConversation(convId, { title: editTitle.trim() });
+    setIsEditingTitle(false);
   };
 
-  if (isLoading || !conversation) {
+  if (!conversation) {
     return (
-      <div className="flex flex-col h-full p-6 space-y-6">
-        <div className="flex items-center gap-4">
-          <Skeleton className="h-8 w-48 rounded-md" />
-          <Skeleton className="h-6 w-24 rounded-full" />
-        </div>
-        <div className="flex-1 space-y-6 mt-8">
-          <Skeleton className="h-20 w-3/4 max-w-lg rounded-2xl" />
-          <Skeleton className="h-20 w-3/4 max-w-lg rounded-2xl ml-auto" />
-        </div>
-        <Skeleton className="h-14 w-full rounded-full" />
+      <div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-3">
+        <Bot className="w-12 h-12 opacity-30" />
+        <p>Conversation not found.</p>
+        <Button variant="ghost" onClick={() => setLocation("/")}>Go home</Button>
       </div>
     );
   }
@@ -159,10 +136,10 @@ function ChatArea({ convId }: { convId: number }) {
         <div className="flex items-center gap-3">
           {isEditingTitle ? (
             <div className="flex items-center gap-2">
-              <Input 
-                value={editTitle} 
-                onChange={e => setEditTitle(e.target.value)} 
-                onKeyDown={e => e.key === 'Enter' && saveTitle()}
+              <Input
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && saveTitle()}
                 className="h-8 w-64"
                 autoFocus
               />
@@ -176,9 +153,9 @@ function ChatArea({ convId }: { convId: number }) {
           ) : (
             <h2 className="text-xl font-bold text-foreground flex items-center gap-2 group">
               {conversation.title || "Untitled"}
-              <Button 
-                size="icon" 
-                variant="ghost" 
+              <Button
+                size="icon"
+                variant="ghost"
                 className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
                 onClick={() => {
                   setEditTitle(conversation.title || "");
@@ -190,12 +167,15 @@ function ChatArea({ convId }: { convId: number }) {
             </h2>
           )}
 
-          <Select value={conversation.personality} onValueChange={handleUpdatePersonality} disabled={updateConversation.isPending}>
+          <Select
+            value={conversation.personality}
+            onValueChange={(val) => updateConversation(convId, { personality: val as PersonalityId })}
+          >
             <SelectTrigger className="h-7 border-none bg-primary/10 hover:bg-primary/20 text-primary text-xs uppercase tracking-wider font-bold rounded-full px-3 w-auto gap-2">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {personalities?.map(p => (
+              {personalities?.map((p) => (
                 <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
               ))}
             </SelectContent>
@@ -209,10 +189,7 @@ function ChatArea({ convId }: { convId: number }) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => {
-              setEditTitle(conversation.title || "");
-              setIsEditingTitle(true);
-            }}>
+            <DropdownMenuItem onClick={() => { setEditTitle(conversation.title || ""); setIsEditingTitle(true); }}>
               <Edit2 className="mr-2 h-4 w-4" />
               Rename
             </DropdownMenuItem>
@@ -228,9 +205,9 @@ function ChatArea({ convId }: { convId: number }) {
       <div className="flex-1 overflow-y-auto p-6 space-y-6 pb-32" ref={scrollRef}>
         <AnimatePresence initial={false}>
           {conversation.messages.length === 0 && (
-            <motion.div 
-              initial={{ opacity: 0 }} 
-              animate={{ opacity: 1 }} 
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
               className="h-full flex flex-col items-center justify-center text-muted-foreground pb-20"
             >
               <Bot className="w-12 h-12 mb-4 opacity-50" />
@@ -238,7 +215,7 @@ function ChatArea({ convId }: { convId: number }) {
             </motion.div>
           )}
 
-          {conversation.messages.map((msg) => (
+          {conversation.messages.map((msg: LocalMessage) => (
             <motion.div
               key={msg.id}
               initial={{ opacity: 0, y: 10, scale: 0.95 }}
@@ -250,16 +227,16 @@ function ChatArea({ convId }: { convId: number }) {
                 {msg.role === "user" ? <User className="w-5 h-5" /> : <Bot className="w-5 h-5" />}
               </div>
               <div className={`max-w-[80%] rounded-3xl px-5 py-3.5 shadow-sm text-base ${
-                msg.role === "user" 
-                  ? "bg-primary text-primary-foreground rounded-tr-sm" 
+                msg.role === "user"
+                  ? "bg-primary text-primary-foreground rounded-tr-sm"
                   : "bg-card border text-card-foreground rounded-tl-sm"
               }`}>
                 <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
               </div>
             </motion.div>
           ))}
-          
-          {sendMessage.isPending && (
+
+          {isPending && (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -292,16 +269,12 @@ function ChatArea({ convId }: { convId: number }) {
             }}
             placeholder={`Message ${conversation.personality}... (Shift+Enter for newline)`}
             className="w-full pr-14 py-4 pl-6 rounded-3xl shadow-lg bg-card border border-card-border focus:outline-none focus:ring-2 focus:ring-primary/20 resize-none min-h-[56px] max-h-[200px] text-base"
-            disabled={sendMessage.isPending}
+            disabled={isPending}
             rows={1}
-            style={{ 
-              height: 'auto',
-              minHeight: '56px'
-            }}
-            ref={el => {
+            ref={(el) => {
               if (el) {
-                el.style.height = 'auto';
-                el.style.height = Math.min(el.scrollHeight, 200) + 'px';
+                el.style.height = "auto";
+                el.style.height = Math.min(el.scrollHeight, 200) + "px";
               }
             }}
           />
@@ -309,7 +282,7 @@ function ChatArea({ convId }: { convId: number }) {
             size="icon"
             className="absolute right-2 bottom-2 h-10 w-10 rounded-full bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 transition-colors"
             onClick={handleSend}
-            disabled={!input.trim() || sendMessage.isPending}
+            disabled={!input.trim() || isPending}
           >
             <Send className="h-4 w-4 ml-0.5" />
           </Button>
