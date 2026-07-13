@@ -23,24 +23,35 @@ export interface LocalConversation {
   messages: LocalMessage[];
   createdAt: string;
   updatedAt: string;
+  isPinned: boolean;
 }
 
 interface ConversationsContextValue {
   conversations: LocalConversation[];
   getConversation: (id: string) => LocalConversation | undefined;
   createConversation: (personality: PersonalityId, title?: string) => LocalConversation;
-  updateConversation: (id: string, patch: Partial<Pick<LocalConversation, "title" | "personality">>) => void;
+  updateConversation: (id: string, patch: Partial<Pick<LocalConversation, "title" | "personality" | "isPinned">>) => void;
   deleteConversation: (id: string) => void;
   addMessage: (id: string, role: "user" | "assistant", content: string) => LocalMessage;
+  pinConversation: (id: string) => void;
+  unpinConversation: (id: string) => void;
 }
 
-const LS_KEY = "neuralchat_v1";
+const LS_KEY_V2 = "neuralchat_v2";
+const LS_KEY_V1 = "neuralchat_v1";
+
+type V1Conversation = Omit<LocalConversation, "isPinned">;
 
 function load(): LocalConversation[] {
   try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as LocalConversation[];
+    const rawV2 = localStorage.getItem(LS_KEY_V2);
+    if (rawV2) return JSON.parse(rawV2) as LocalConversation[];
+    const rawV1 = localStorage.getItem(LS_KEY_V1);
+    if (rawV1) {
+      const v1 = JSON.parse(rawV1) as V1Conversation[];
+      return v1.map((c) => ({ ...c, isPinned: false }));
+    }
+    return [];
   } catch {
     return [];
   }
@@ -48,7 +59,7 @@ function load(): LocalConversation[] {
 
 function save(convs: LocalConversation[]) {
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify(convs));
+    localStorage.setItem(LS_KEY_V2, JSON.stringify(convs));
   } catch {
     // quota exceeded or private browsing — degrade gracefully
   }
@@ -59,7 +70,6 @@ const ConversationsContext = createContext<ConversationsContextValue | null>(nul
 export function ConversationsProvider({ children }: { children: ReactNode }) {
   const [conversations, setConversations] = useState<LocalConversation[]>(load);
 
-  // Keep localStorage in sync whenever state changes
   useEffect(() => {
     save(conversations);
   }, [conversations]);
@@ -71,14 +81,14 @@ export function ConversationsProvider({ children }: { children: ReactNode }) {
 
   const createConversation = useCallback(
     (personality: PersonalityId, title?: string): LocalConversation => {
-      const personalities = { teacher: "Teacher", friend: "Friend", coder: "Coder" };
       const newConv: LocalConversation = {
         id: crypto.randomUUID(),
-        title: title?.trim() || `New chat with ${personalities[personality]}`,
+        title: title?.trim() || "New Chat",
         personality,
         messages: [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
+        isPinned: false,
       };
       setConversations((prev) => [newConv, ...prev]);
       return newConv;
@@ -87,7 +97,7 @@ export function ConversationsProvider({ children }: { children: ReactNode }) {
   );
 
   const updateConversation = useCallback(
-    (id: string, patch: Partial<Pick<LocalConversation, "title" | "personality">>) => {
+    (id: string, patch: Partial<Pick<LocalConversation, "title" | "personality" | "isPinned">>) => {
       setConversations((prev) =>
         prev.map((c) =>
           c.id === id ? { ...c, ...patch, updatedAt: new Date().toISOString() } : c,
@@ -121,6 +131,18 @@ export function ConversationsProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const pinConversation = useCallback((id: string) => {
+    setConversations((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, isPinned: true } : c)),
+    );
+  }, []);
+
+  const unpinConversation = useCallback((id: string) => {
+    setConversations((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, isPinned: false } : c)),
+    );
+  }, []);
+
   return (
     <ConversationsContext.Provider
       value={{
@@ -130,6 +152,8 @@ export function ConversationsProvider({ children }: { children: ReactNode }) {
         updateConversation,
         deleteConversation,
         addMessage,
+        pinConversation,
+        unpinConversation,
       }}
     >
       {children}

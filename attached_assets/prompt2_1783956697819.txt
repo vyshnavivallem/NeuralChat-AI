@@ -1,0 +1,59 @@
+Continue from the current state of my project. Do NOT recreate or undo previous changes.
+
+Important:
+- Preserve all previous fixes, especially:
+  - Authentication removal.
+  - Privacy fix (each browser has its own local chat history).
+  - AI chat functionality.
+  - Existing backend APIs.
+  - Current UI theme and styling.
+
+Only redesign the LEFT SIDEBAR.
+
+Requirements:
+
+1. Remove:
+   - "New chat with Friend"
+   - Demo conversations
+   - Placeholder conversations
+   - Duplicate conversations
+
+2. Create a modern ChatGPT-inspired sidebar (not an exact copy).
+
+3. Sidebar should contain:
+   - NeuralChat AI logo/name
+   - + New Chat button
+   - Search Chats
+   - Conversation History
+     - Today
+     - Yesterday
+     - Previous 7 Days
+     - Older
+   - Settings
+   - User/Profile section at the bottom
+
+4. A conversation should NOT be created when clicking "New Chat".
+   Create it ONLY after the first message is sent.
+
+5. Automatically generate the conversation title from the first user message.
+
+6. Store conversations only in localStorage.
+   Never share conversations between users.
+
+7. Each conversation should have:
+   - Rename
+   - Delete
+   - Pin/Unpin
+
+8. Keep all existing AI chat functionality working.
+   Do NOT modify the backend unless absolutely necessary.
+
+9. Fix any build or runtime errors introduced by these changes.
+
+10. Before making changes, analyze the current codebase and modify only the files required for the sidebar.
+
+Finally, provide:
+- Files modified
+- What was removed
+- What was added
+- Confirmation that previous fixes remain intact.
