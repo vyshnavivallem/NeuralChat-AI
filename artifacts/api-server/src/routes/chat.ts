@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import {
   CreateConversationBody,
   GetConversationParams,
@@ -20,16 +20,7 @@ import {
 
 const router: IRouter = Router();
 
-// All chat routes require authentication
-router.use((_req, res, next) => {
-  if (!_req.isAuthenticated()) {
-    res.status(401).json({ error: "Unauthorized" });
-    return;
-  }
-  next();
-});
-
-// GET /chat/personalities — public-ish but still behind auth to avoid leaking structure
+// GET /chat/personalities
 router.get("/personalities", (_req, res) => {
   const data = PERSONALITY_LIST.map((p) => ({
     id: p.id,
@@ -41,10 +32,7 @@ router.get("/personalities", (_req, res) => {
 });
 
 // GET /chat/conversations
-router.get("/conversations", async (req, res) => {
-  if (!req.isAuthenticated()) return;
-  const userId = req.user.id;
-
+router.get("/conversations", async (_req, res) => {
   const rows = await db
     .select({
       id: conversations.id,
@@ -58,7 +46,6 @@ router.get("/conversations", async (req, res) => {
       >`(SELECT content FROM ${messages} WHERE ${messages.conversationId} = ${conversations.id} ORDER BY ${messages.createdAt} DESC LIMIT 1)`,
     })
     .from(conversations)
-    .where(eq(conversations.userId, userId))
     .orderBy(desc(conversations.updatedAt));
 
   const result = rows.map((r) => ({
@@ -75,9 +62,6 @@ router.get("/conversations", async (req, res) => {
 
 // POST /chat/conversations
 router.post("/conversations", async (req, res) => {
-  if (!req.isAuthenticated()) return;
-  const userId = req.user.id;
-
   const body = CreateConversationBody.parse(req.body);
   const personality = body.personality as PersonalityId;
   const definition = PERSONALITIES[personality];
@@ -85,7 +69,7 @@ router.post("/conversations", async (req, res) => {
 
   const [created] = await db
     .insert(conversations)
-    .values({ userId, title, personality })
+    .values({ title, personality })
     .returning();
 
   if (!created) {
@@ -106,15 +90,12 @@ router.post("/conversations", async (req, res) => {
 
 // GET /chat/conversations/:id
 router.get("/conversations/:id", async (req, res) => {
-  if (!req.isAuthenticated()) return;
-  const userId = req.user.id;
-
   const { id } = GetConversationParams.parse(req.params);
 
   const [convo] = await db
     .select()
     .from(conversations)
-    .where(and(eq(conversations.id, id), eq(conversations.userId, userId)))
+    .where(eq(conversations.id, id))
     .limit(1);
 
   if (!convo) {
@@ -146,24 +127,19 @@ router.get("/conversations/:id", async (req, res) => {
 
 // PATCH /chat/conversations/:id
 router.patch("/conversations/:id", async (req, res) => {
-  if (!req.isAuthenticated()) return;
-  const userId = req.user.id;
-
   const { id } = UpdateConversationParams.parse(req.params);
   const body = UpdateConversationBody.parse(req.body);
 
-  const update: Partial<{
-    title: string;
-    personality: string;
-    updatedAt: Date;
-  }> = { updatedAt: new Date() };
+  const update: Partial<{ title: string; personality: string; updatedAt: Date }> = {
+    updatedAt: new Date(),
+  };
   if (body.title !== undefined) update.title = body.title;
   if (body.personality !== undefined) update.personality = body.personality;
 
   const [updated] = await db
     .update(conversations)
     .set(update)
-    .where(and(eq(conversations.id, id), eq(conversations.userId, userId)))
+    .where(eq(conversations.id, id))
     .returning();
 
   if (!updated) {
@@ -184,28 +160,20 @@ router.patch("/conversations/:id", async (req, res) => {
 
 // DELETE /chat/conversations/:id
 router.delete("/conversations/:id", async (req, res) => {
-  if (!req.isAuthenticated()) return;
-  const userId = req.user.id;
-
   const { id } = DeleteConversationParams.parse(req.params);
-  await db
-    .delete(conversations)
-    .where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
+  await db.delete(conversations).where(eq(conversations.id, id));
   res.json({ success: true });
 });
 
 // POST /chat/conversations/:id/messages
 router.post("/conversations/:id/messages", async (req, res) => {
-  if (!req.isAuthenticated()) return;
-  const userId = req.user.id;
-
   const { id } = SendMessageParams.parse(req.params);
   const body = SendMessageBody.parse(req.body);
 
   const [convo] = await db
     .select()
     .from(conversations)
-    .where(and(eq(conversations.id, id), eq(conversations.userId, userId)))
+    .where(eq(conversations.id, id))
     .limit(1);
 
   if (!convo) {
@@ -273,12 +241,12 @@ router.post("/conversations/:id/messages", async (req, res) => {
     await db
       .update(conversations)
       .set({ title: newTitle, updatedAt: new Date() })
-      .where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
+      .where(eq(conversations.id, id));
   } else {
     await db
       .update(conversations)
       .set({ updatedAt: new Date() })
-      .where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
+      .where(eq(conversations.id, id));
   }
 
   if (!assistantMessage) {
@@ -304,15 +272,11 @@ router.post("/conversations/:id/messages", async (req, res) => {
   });
 });
 
-// GET /chat/stats — scoped to the authenticated user
-router.get("/stats", async (req, res) => {
-  if (!req.isAuthenticated()) return;
-  const userId = req.user.id;
-
+// GET /chat/stats
+router.get("/stats", async (_req, res) => {
   const [convoStats] = await db
     .select({ total: sql<number>`COUNT(*)::int` })
-    .from(conversations)
-    .where(eq(conversations.userId, userId));
+    .from(conversations);
 
   const [msgStats] = await db
     .select({
@@ -320,9 +284,7 @@ router.get("/stats", async (req, res) => {
       userMessages: sql<number>`COUNT(*) FILTER (WHERE ${messages.role} = 'user')::int`,
       assistantMessages: sql<number>`COUNT(*) FILTER (WHERE ${messages.role} = 'assistant')::int`,
     })
-    .from(messages)
-    .innerJoin(conversations, eq(messages.conversationId, conversations.id))
-    .where(eq(conversations.userId, userId));
+    .from(messages);
 
   const personalityRows = await db
     .select({
@@ -330,7 +292,6 @@ router.get("/stats", async (req, res) => {
       count: sql<number>`COUNT(*)::int`,
     })
     .from(conversations)
-    .where(eq(conversations.userId, userId))
     .groupBy(conversations.personality);
 
   const counts = new Map<PersonalityId, number>();

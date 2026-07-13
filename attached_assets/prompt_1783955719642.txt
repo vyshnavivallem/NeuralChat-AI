@@ -1,0 +1,60 @@
+You are an expert Full Stack Developer.
+
+I want to completely remove authentication from my NeuralChat AI project while keeping all other functionality working.
+
+Requirements:
+
+1. Remove all authentication features:
+   - Login page
+   - Signup page
+   - JWT authentication
+   - Sessions
+   - Cookies
+   - Protected routes
+   - Authentication middleware
+   - User authentication database logic
+
+2. The application should open directly to the chatbot without requiring users to create an account or log in.
+
+3. Preserve every other feature including:
+   - AI chat functionality
+   - Responsive UI
+   - Chat interface
+   - Sidebar
+   - Theme and styling
+   - Chat history (store locally using localStorage instead of user accounts)
+   - Markdown rendering
+   - Code block rendering
+   - Loading animations
+   - Error handling
+
+4. Remove unused backend authentication files, routes, controllers, middleware, models, and dependencies.
+
+5. Update frontend routing:
+   - '/' should open the chatbot directly.
+   - Remove redirects to Login or Signup.
+   - Remove ProtectedRoute components.
+
+6. Update backend:
+   - Delete auth APIs.
+   - Remove JWT verification.
+   - Remove session management.
+   - Keep only APIs required for AI chat.
+
+7. Clean package.json by removing unused authentication packages.
+
+8. Fix every import, route, and dependency affected by removing authentication.
+
+9. Ensure the project compiles successfully with zero TypeScript or JavaScript errors.
+
+10. Test the application after modifications and fix any runtime errors.
+
+11. Do not redesign the UI. Keep the current professional appearance and color theme.
+
+12. At the end, provide a summary of:
+    - Files modified
+    - Files deleted
+    - Dependencies removed
+    - Any manual steps I need to perform before deploying.
+
+The final result should be a portfolio-ready AI chatbot that anyone can use immediately without signing up or logging in.
